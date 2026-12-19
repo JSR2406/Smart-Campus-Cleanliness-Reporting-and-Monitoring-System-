@@ -114,3 +114,15 @@ The current version of the application includes a **Mock Data Mode** for UI demo
 ## 📜 License
 
 This project is open-source and available under the MIT License.
+
+## Engineering review
+
+| Implementation area | Code or documentation |
+| --- | --- |
+| Role-based UI | [`src`](src) |
+| API and issue workflow | [`server`](server) |
+| Build scripts | [`package.json`](package.json) |
+
+Validate reporting, assignment and status transitions with fictional reports. Confirm server-side access and avoid identifying photographs.
+
+For code review, open a scoped [issue](https://github.com/JSR2406/Smart-Campus-Cleanliness-Reporting-and-Monitoring-System-/issues) or [pull request](https://github.com/JSR2406/Smart-Campus-Cleanliness-Reporting-and-Monitoring-System-/pulls) with a reproducible case and the relevant verification result.
