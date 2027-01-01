@@ -9,7 +9,6 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<'student' | 'admin' | 'staff'>('student');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   
@@ -23,7 +22,7 @@ export default function Login() {
 
     try {
       const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
-      const payload = isLogin ? { email, password } : { name, email, password, role };
+      const payload = isLogin ? { email, password } : { name, email, password };
       
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -40,7 +39,7 @@ export default function Login() {
       login(data.token, data.user);
       
       if (data.user.role === 'admin') navigate('/admin-dashboard');
-      else if (data.user.role === 'staff' || data.user.role === 'teacher') navigate('/staff-dashboard');
+      else if (data.user.role === 'staff') navigate('/staff-dashboard');
       else navigate('/student-dashboard');
     } catch (err: any) {
       setError(err.message || 'Something went wrong');
@@ -69,7 +68,7 @@ export default function Login() {
               {isLogin ? 'Welcome Back' : 'Join the Mission'}
             </h2>
             <p className="text-slate-500 font-medium">
-              {isLogin ? 'Sign in to continue to your portal' : 'Create an account to start contributing'}
+              {isLogin ? 'Sign in with a local synthetic reviewer account only' : 'Create a fictional student account for this local review'}
             </p>
           </div>
 
@@ -90,23 +89,11 @@ export default function Login() {
                       value={name} 
                       onChange={(e) => setName(e.target.value)}
                       className="input-field"
-                      placeholder="John Doe"
+                      placeholder="Example Student"
                       required={!isLogin}
                     />
                   </div>
-                  <div>
-                    <label className="label-text">I am a...</label>
-                    <select 
-                      value={role} 
-                      onChange={(e) => setRole(e.target.value as any)}
-                      className="input-field appearance-none"
-                    >
-                      <option value="student">Student</option>
-                      <option value="staff">Staff Member</option>
-                      <option value="teacher">Teacher</option>
-                      <option value="admin">Administrator</option>
-                    </select>
-                  </div>
+                  <p className="text-sm text-slate-500">Public registration is student-only. Reviewer staff and administrators are provisioned by an operator.</p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -118,7 +105,7 @@ export default function Login() {
                 value={email} 
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-field"
-                placeholder="name@university.edu"
+                placeholder="example@example.org"
                 required
               />
             </div>
@@ -170,24 +157,6 @@ export default function Login() {
                   <span className="bg-white px-4 text-slate-400">Or continue with</span>
                 </div>
               </div>
-
-              <button 
-                type="button"
-                onClick={() => {
-                  const guestUser = {
-                    id: 999,
-                    name: 'Guest User',
-                    email: 'guest@campusclean.edu',
-                    role: 'student'
-                  };
-                  login('guest-token', guestUser as any);
-                  navigate('/student');
-                }}
-                className="btn-secondary w-full"
-              >
-                <User size={18} />
-                Continue as Guest
-              </button>
 
               <p className="text-center text-sm font-medium text-slate-500">
                 {isLogin ? "Don't have an account? " : "Already have an account? "}

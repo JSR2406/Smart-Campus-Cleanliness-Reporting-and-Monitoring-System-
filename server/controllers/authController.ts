@@ -2,60 +2,52 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
 import { User } from '../models/index.js';
+import { AuthRequest, requireJwtSecret, ISSUER, AUDIENCE } from '../middleware/auth.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+const publicUser = (user: User) => ({ id: user.id, name: user.name, email: user.email, role: user.role });
+const sign = (user: User) => jwt.sign({}, requireJwtSecret(), {
+  algorithm: 'HS256', subject: String(user.id), expiresIn: '30m', issuer: ISSUER, audience: AUDIENCE
+});
+const validEmail = (email: unknown): email is string => typeof email === 'string' &&
+  email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const validPassword = (value: unknown): value is string => typeof value === 'string' &&
+  value.length >= 12 && Buffer.byteLength(value, 'utf8') <= 72;
 
 export const register = async (req: Request, res: Response) => {
+  const body = req.body || {};
+  const { name, email, password } = body;
+  if (Object.keys(body).some(k => !['name','email','password'].includes(k)) ||
+      typeof name !== 'string' || !name.trim() || name.length > 100 || !validEmail(email) || !validPassword(password)) {
+    return res.status(422).json({ message: 'Provide a valid name, email and password (12–72 bytes). Public registration is student-only.' });
+  }
   try {
-    const { name, email, password, role } = req.body;
-
-    const existingUser = await User.findOne({ where: { email } });
-    if (existingUser) {
-      return res.status(400).json({ message: 'User already exists' });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      role: role || 'student'
-    });
-
-    const token = jwt.sign(
-      { id: user.id, role: user.role, email: user.email },
-      JWT_SECRET,
-      { expiresIn: '24h' }
-    );
-
-    res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+    const normalizedEmail = email.trim().toLowerCase();
+    if (await User.findOne({ where: { email: normalizedEmail } })) return res.status(409).json({ message: 'Account already exists' });
+    const user = await User.create({ name: name.trim(), email: normalizedEmail, password: await bcrypt.hash(password, 12), role: 'student' });
+    res.status(201).json({ token: sign(user), user: publicUser(user) });
   } catch (error: any) {
-    res.status(500).json({ message: error.message });
+    res.status(error?.name === 'SequelizeUniqueConstraintError' ? 409 : 503).json({ message: 'Account unavailable or already exists' });
   }
 };
 
 export const login = async (req: Request, res: Response) => {
-  try {
-    const { email, password } = req.body;
-
-    const user = await User.findOne({ where: { email } });
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid credentials' });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid credentials' });
-    }
-
-    const token = jwt.sign(
-      { id: user.id, role: user.role, email: user.email },
-      JWT_SECRET,
-      { expiresIn: '24h' }
-    );
-
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
-  } catch (error: any) {
-    res.status(500).json({ message: error.message });
+  const { email, password } = req.body || {};
+  if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(401).json({ message: 'Invalid credentials' });
   }
+  try {
+    const user = await User.findOne({ where: { email: email.trim().toLowerCase() } });
+    if (!user || !await bcrypt.compare(password, user.password)) return res.status(401).json({ message: 'Invalid credentials' });
+    res.json({ token: sign(user), user: publicUser(user) });
+  } catch {
+    res.status(503).json({ message: 'Authentication service unavailable' });
+  }
+};
+
+export const me = async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await User.findByPk(req.user!.id);
+    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
+    res.json(publicUser(user));
+  } catch { res.status(503).json({ message: 'Profile unavailable' }); }
 };

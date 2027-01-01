@@ -4,11 +4,11 @@ import { Plus, Clock, CheckCircle, AlertCircle, MapPin, LogOut, Star, ChevronRig
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import FeedbackModal from '../components/FeedbackModal';
-import { MOCK_COMPLAINTS } from '../lib/mockData';
 
 export default function StudentDashboard() {
   const [complaints, setComplaints] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [unavailable,setUnavailable]=useState(false);
   const [showFeedback, setShowFeedback] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const { user, logout } = useAuth();
@@ -19,19 +19,18 @@ export default function StudentDashboard() {
 
   const fetchComplaints = async () => {
     try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
+      setLoading(true);setUnavailable(false);
+      const token = sessionStorage.getItem('token');
       const response = await fetch('/api/complaints/my', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
-      if (response.ok) {
-        setComplaints(data);
-      }
-    } catch (error) {
-      console.error('Error fetching complaints:', error);
+      if (!response.ok || !Array.isArray(data)) throw new Error("Unavailable");
+      setComplaints(data);
+    } catch {
+      setComplaints([]);setUnavailable(true);
     } finally {
       setLoading(false);
     }
@@ -41,7 +40,7 @@ export default function StudentDashboard() {
     switch (status) {
       case 'Pending': return <span className="status-badge bg-yellow-100 text-yellow-700 border border-yellow-200">Pending</span>;
       case 'In Progress': return <span className="status-badge bg-blue-100 text-blue-700 border border-blue-200">Working</span>;
-      case 'Completed': return <span className="status-badge bg-green-100 text-green-700 border border-green-200">Done</span>;
+      case 'Completed': return <span className="status-badge bg-green-100 text-green-700 border border-green-200">Staff-reported complete</span>;
       case 'Closed': return <span className="status-badge bg-gray-100 text-gray-700 border border-gray-200">Closed</span>;
       default: return <span className="status-badge bg-gray-100 text-gray-700">{status}</span>;
     }
@@ -67,6 +66,7 @@ export default function StudentDashboard() {
     show: { opacity: 1, y: 0 }
   };
 
+  if(unavailable) return <p role="alert" className="p-8">Your reports are unavailable. No sample or zero data shown.</p>;
   return (
     <div className="pb-24 lg:pb-12 selection:bg-primary/20 grid-bg min-h-screen transition-colors duration-300">
       <main className="px-6 py-12 max-w-7xl mx-auto space-y-12">
@@ -107,7 +107,7 @@ export default function StudentDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {[
             { label: 'Total Reports', value: complaints.length, icon: ClipboardList, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20' },
-            { label: 'Resolved', value: complaints.filter(c => c.status === 'Completed').length, icon: CheckCircle, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
+            { label: 'Staff-reported complete', value: complaints.filter(c => c.status === 'Completed').length, icon: CheckCircle, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
             { label: 'Pending', value: complaints.filter(c => c.status === 'Pending').length, icon: Clock, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-900/20' },
           ].map((stat, idx) => (
             <motion.div
@@ -262,30 +262,19 @@ export default function StudentDashboard() {
           <div className="space-y-10">
             <div className="card bg-ink text-white border-none relative overflow-hidden p-10 dark:bg-slate-900 transition-colors">
               <div className="absolute top-0 right-0 w-40 h-40 bg-primary/20 rounded-bl-full -mr-12 -mt-12" />
-              <h3 className="text-2xl font-display font-bold mb-4 relative z-10">Campus Impact</h3>
-              <p className="text-slate-400 text-sm leading-relaxed mb-10 relative z-10">
-                Your reports have helped resolve <span className="text-white font-bold">12 issues</span> this month. Keep up the great work!
+              <h3 className="text-2xl font-display font-bold mb-4 relative z-10">Your listed local reports</h3>
+              <p className="text-slate-400 text-sm leading-relaxed relative z-10">
+                {complaints.filter(c => c.status === 'Completed' || c.status === 'Closed').length} of {complaints.length} listed records are staff-reported complete or administratively closed. This is not verified cleanup performance.
               </p>
-              <div className="h-2.5 bg-white/10 dark:bg-white/5 rounded-full overflow-hidden relative z-10">
-                <motion.div 
-                  initial={{ width: 0 }}
-                  animate={{ width: '75%' }}
-                  className="h-full bg-primary shadow-[0_0_15px_rgba(16,185,129,0.5)]"
-                />
-              </div>
-              <div className="flex justify-between mt-4 text-[10px] font-bold uppercase tracking-widest text-slate-400 relative z-10">
-                <span>Monthly Goal</span>
-                <span className="text-white">75%</span>
-              </div>
             </div>
 
             <div className="card p-10">
               <h3 className="text-xl font-display font-bold text-ink mb-8">Quick Tips</h3>
               <ul className="space-y-8">
                 {[
-                  { tip: 'Include clear photos in your reports', icon: Sparkles },
+                  { tip: 'Photos are disabled; use fictional non-identifying text', icon: Sparkles },
                   { tip: 'Be specific about the location', icon: MapPin },
-                  { tip: 'Check for existing reports first', icon: Search },
+                  { tip: 'Review your own local records before submitting', icon: Search },
                 ].map((item, i) => (
                   <li key={i} className="flex gap-5 group">
                     <div className="w-10 h-10 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-primary/10 transition-colors">

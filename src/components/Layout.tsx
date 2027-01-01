@@ -17,7 +17,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const getNavItems = () => {
     const items = [
-      { path: '/portal', icon: Home, label: 'Portal', roles: ['student', 'staff', 'teacher', 'admin'] },
+      { path: '/portal', icon: Home, label: 'Portal', roles: ['student', 'staff', 'admin'] },
     ];
 
     if (user?.role === 'student') {
@@ -27,9 +27,9 @@ export default function Layout({ children }: LayoutProps) {
       );
     }
 
-    if (user?.role === 'staff' || user?.role === 'teacher') {
+    if (user?.role === 'staff') {
       items.push(
-        { path: '/staff-dashboard', icon: ClipboardList, label: 'Tasks', roles: ['staff', 'teacher'] }
+        { path: '/staff-dashboard', icon: ClipboardList, label: 'Tasks', roles: ['staff'] }
       );
     }
 

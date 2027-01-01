@@ -3,7 +3,6 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { ArrowLeft, TrendingUp, CheckCircle, Clock, AlertCircle, MapPin, Sparkles, Activity } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { MOCK_ANALYTICS } from '../lib/mockData';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#6366f1', '#ef4444'];
 
@@ -16,19 +15,16 @@ export default function AnalyticsPage() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         const response = await fetch('/api/complaints/analytics', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
         });
         const data = await response.json();
-        if (response.ok) {
-          setData(data);
-        }
-      } catch (error) {
-        console.error('Error fetching analytics:', error);
-      } finally {
+        if(!response.ok || data.data_source!=='local_report_records') throw new Error('Unavailable');
+        setData(data);
+      } catch {setData(null);} finally {
         setLoading(false);
       }
     };
@@ -48,6 +44,7 @@ export default function AnalyticsPage() {
     </div>
   );
 
+  if(!data) return <p role="alert" className="p-8">Analytics unavailable. No synthetic metrics shown.</p>;
   const statusData = Object.keys(data.byStatus).map(key => ({ name: key, value: data.byStatus[key] }));
   const locationData = Object.keys(data.byLocation).map(key => ({ name: key, count: data.byLocation[key] }));
 
@@ -91,7 +88,7 @@ export default function AnalyticsPage() {
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Intelligence Hub</span>
               </div>
               <h1 className="text-4xl font-black text-ink tracking-tight">System Analytics</h1>
-              <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Real-time performance monitoring</p>
+              <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Local report counts; completion not independently verified</p>
             </div>
           </div>
           <motion.div 
@@ -102,8 +99,8 @@ export default function AnalyticsPage() {
               <TrendingUp className="text-emerald-500" size={20} />
             </div>
             <div className="flex flex-col">
-              <span className="text-[10px] text-slate-400 font-black uppercase tracking-widest">Avg Response</span>
-              <span className="text-lg font-black text-ink">{data.avgSLA_hours} HRS</span>
+              <span className="text-[10px] text-slate-400 font-black uppercase tracking-widest">Avg time to reported completion</span>
+              <span className="text-lg font-black text-ink">{data.avgSLA_hours ?? "N/A"} {data.avgSLA_hours===null?"":"HRS"}</span>
             </div>
           </motion.div>
         </motion.header>
@@ -111,10 +108,10 @@ export default function AnalyticsPage() {
         {/* Top Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 mb-12">
           {[
-            { label: 'Total Reports', value: data.total, color: 'text-ink', trend: '+12%', icon: Activity },
-            { label: 'Resolved', value: data.completed, color: 'text-emerald-600', trend: '88%', icon: CheckCircle },
-            { label: 'Avg Rating', value: data.avgRating || '0.0', color: 'text-amber-500', trend: '/ 5.0', icon: Sparkles },
-            { label: 'Active Staff', value: '12', color: 'text-blue-600', trend: 'ON DUTY', icon: Clock }
+            { label: 'Total Reports', value: data.total, color: 'text-ink', trend: 'Local records', icon: Activity },
+            { label: 'Reported complete', value: data.completed, color: 'text-emerald-600', trend: 'Staff reported', icon: CheckCircle },
+            { label: 'Avg Rating', value: data.avgRating ?? 'N/A', color: 'text-amber-500', trend: '/ 5.0', icon: Sparkles },
+            { label: 'Active Staff', value: 'N/A', color: 'text-blue-600', trend: 'Not measured', icon: Clock }
           ].map((stat, i) => (
             <motion.div 
               key={stat.label}

@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext';
 import { Users, BarChart3, LogOut, CheckCircle, Clock, AlertCircle, UserPlus, Loader2, MapPin, TrendingUp, Search, Shield, Download, Settings, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { MOCK_COMPLAINTS, MOCK_STAFF } from '../lib/mockData';
 
 export default function AdminDashboard() {
   const [complaints, setComplaints] = useState<any[]>([]);
@@ -11,7 +10,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [selectedStaff, setSelectedStaff] = useState<any>({});
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAddStaff, setShowAddStaff] = useState(false);
+  const [unavailable,setUnavailable]=useState(false);
   const { logout } = useAuth();
 
   useEffect(() => {
@@ -20,8 +19,8 @@ export default function AdminDashboard() {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
+      setLoading(true);setUnavailable(false);
+      const token = sessionStorage.getItem('token');
       const [complaintsRes, staffRes] = await Promise.all([
         fetch('/api/complaints/all', { headers: { 'Authorization': `Bearer ${token}` } }),
         fetch('/api/complaints/staff-list', { headers: { 'Authorization': `Bearer ${token}` } })
@@ -30,11 +29,9 @@ export default function AdminDashboard() {
       const complaintsData = await complaintsRes.json();
       const staffData = await staffRes.json();
 
-      if (complaintsRes.ok) setComplaints(complaintsData);
-      if (staffRes.ok) setStaffList(staffData);
-    } catch (error) {
-      console.error('Error fetching admin data:', error);
-    } finally {
+      if(!complaintsRes.ok || !staffRes.ok || !Array.isArray(complaintsData) || !Array.isArray(staffData)) throw new Error("Unavailable");
+      setComplaints(complaintsData);setStaffList(staffData);
+    } catch { setComplaints([]);setStaffList([]);setUnavailable(true); } finally {
       setLoading(false);
     }
   };
@@ -44,7 +41,7 @@ export default function AdminDashboard() {
     if (!staffId) return alert('Please select a staff member');
 
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch('/api/complaints/assign', {
         method: 'POST',
         headers: {
@@ -56,23 +53,22 @@ export default function AdminDashboard() {
 
       if (response.ok) {
         fetchData();
-        alert('Staff assigned successfully');
-      }
-    } catch (error) {
-      console.error('Error assigning staff:', error);
-    }
+        alert('Staff assigned in local record.');
+      } else alert('Assignment was not saved.');
+    } catch { alert('Assignment was not saved.'); }
   };
 
-  const handleQuickAction = (action: string) => {
-    if (action === 'Add New Staff') {
-      setShowAddStaff(true);
-    } else {
-      alert(`${action} feature coming soon! (Mock)`);
-    }
+  const handleClose=async(id:number)=>{
+    try{
+      const token=sessionStorage.getItem('token');
+      const response=await fetch(`/api/complaints/status/${id}`,{method:'PATCH',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({status:'Closed'})});
+      if(response.ok)fetchData();else alert('Closure was not recorded.');
+    }catch{alert('Closure was not recorded.');}
   };
+  const handleQuickAction=(_action:string)=>alert('This feature is unavailable; no account or report is created.');
 
-  const getStaffPerformance = (staffName: string) => {
-    const staffComplaints = complaints.filter(c => c.Assignment?.staff?.name === staffName);
+  const getStaffPerformance = (staffId: number) => {
+    const staffComplaints = complaints.filter(c => c.Assignment?.staff?.id === staffId);
     const assigned = staffComplaints.length;
     const completed = staffComplaints.filter(c => c.status === 'Completed' || c.status === 'Closed').length;
     const efficiency = assigned > 0 ? Math.round((completed / assigned) * 100) : 0;
@@ -97,6 +93,7 @@ export default function AdminDashboard() {
     show: { opacity: 1, x: 0 }
   };
 
+  if(unavailable) return <p role="alert" className="p-8">Admin data unavailable. No sample or zero data shown.</p>;
   return (
     <div className="pb-24 lg:pb-12 selection:bg-primary/20 grid-bg min-h-screen transition-colors duration-300">
       <main className="px-6 py-12 max-w-7xl mx-auto space-y-12">
@@ -143,7 +140,7 @@ export default function AdminDashboard() {
           {[
             { label: 'Pending Reports', value: complaints.filter(c => c.status === 'Pending').length, icon: Clock, color: 'text-amber-500', bg: 'bg-amber-50 dark:bg-amber-900/20' },
             { label: 'In Progress', value: complaints.filter(c => ['Assigned', 'In Progress'].includes(c.status)).length, icon: AlertCircle, color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/20' },
-            { label: 'Resolved', value: complaints.filter(c => c.status === 'Completed').length, icon: CheckCircle, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
+            { label: 'Staff-reported complete', value: complaints.filter(c => c.status === 'Completed').length, icon: CheckCircle, color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
           ].map((stat, idx) => (
             <motion.div
               key={stat.label}
@@ -240,7 +237,7 @@ export default function AdminDashboard() {
                                     </div>
                                     <div>
                                       <p className="font-bold text-ink text-sm mb-0.5 group-hover:text-primary transition-colors">{c.description}</p>
-                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">By <span className="text-primary">{c.User?.name}</span></p>
+                                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest"><span className="text-primary">Reporter identity withheld</span></p>
                                     </div>
                                   </div>
                                 </td>
@@ -262,7 +259,9 @@ export default function AdminDashboard() {
                                   </span>
                                 </td>
                                 <td className="px-8 py-6 text-right">
-                                  {c.status === 'Pending' ? (
+                                  {c.status === 'Completed' ? (
+                                    <button className="btn-secondary" onClick={()=>handleClose(c.id)}>Close local report (not verified)</button>
+                                  ) : c.status === 'Pending' ? (
                                     <div className="flex items-center justify-end gap-3">
                                       <select 
                                         className="text-[10px] font-bold border border-slate-100 dark:border-slate-800 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-card-bg text-ink"
@@ -284,7 +283,7 @@ export default function AdminDashboard() {
                                       <span className="text-[9px] text-slate-400 uppercase font-bold tracking-widest mb-1.5">Assigned To</span>
                                       <div className="flex items-center gap-2.5">
                                         <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center text-[10px] font-bold text-primary">
-                                          {c.Assignment?.staff?.name[0]}
+                                          {c.Assignment?.staff?.name?.[0]}
                                         </div>
                                         <span className="text-[10px] font-bold text-ink uppercase tracking-widest">{c.Assignment?.staff?.name}</span>
                                       </div>
@@ -339,10 +338,12 @@ export default function AdminDashboard() {
 
                         <div className="pt-6 border-t border-slate-50 dark:border-slate-800 flex items-center justify-between transition-colors">
                           <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                            By <span className="text-primary">{c.User?.name}</span>
+                            <span className="text-primary">Reporter identity withheld</span>
                           </div>
                           
-                          {c.status === 'Pending' ? (
+                          {c.status === 'Completed' ? (
+                                    <button className="btn-secondary" onClick={()=>handleClose(c.id)}>Close local report (not verified)</button>
+                                  ) : c.status === 'Pending' ? (
                             <div className="flex items-center gap-3">
                               <select 
                                 className="text-[10px] font-bold border border-slate-100 dark:border-slate-800 rounded-lg px-3 py-2 outline-none bg-card-bg text-ink transition-colors"
@@ -362,7 +363,7 @@ export default function AdminDashboard() {
                           ) : (
                             <div className="flex items-center gap-3">
                               <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center text-[10px] font-bold text-primary">
-                                {c.Assignment?.staff?.name[0]}
+                                {c.Assignment?.staff?.name?.[0]}
                               </div>
                               <span className="text-[10px] font-bold text-ink uppercase tracking-widest">{c.Assignment?.staff?.name}</span>
                             </div>
@@ -405,18 +406,18 @@ export default function AdminDashboard() {
               </div>
             </motion.div>
 
-            {/* Staff Performance */}
+            {/* Reported completion in listed records */}
             <motion.div 
               variants={itemVariants}
               className="card p-8"
             >
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-display font-bold text-ink">Staff Performance</h3>
+                <h3 className="text-lg font-display font-bold text-ink">Reported completion in listed records</h3>
                 <TrendingUp size={18} className="text-emerald-500" />
               </div>
               <div className="space-y-6">
                 {staffList.slice(0, 4).map((staff) => {
-                  const perf = getStaffPerformance(staff.name);
+                  const perf = getStaffPerformance(staff.id);
                   return (
                     <div key={staff.id} className="space-y-2">
                       <div className="flex justify-between items-center">
@@ -429,7 +430,7 @@ export default function AdminDashboard() {
                             <p className="text-[8px] text-slate-400 font-bold uppercase tracking-widest">{perf.completed}/{perf.assigned} Tasks</p>
                           </div>
                         </div>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{perf.efficiency}% Efficiency</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{perf.efficiency}% reported complete</span>
                       </div>
                       <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                         <motion.div 
@@ -443,77 +444,13 @@ export default function AdminDashboard() {
                 })}
               </div>
               <button className="w-full mt-8 py-3 text-[10px] font-bold text-primary uppercase tracking-widest border border-primary/20 rounded-xl hover:bg-primary/5 transition-colors">
-                View All Performance
+                Listed reports only (up to 200)
               </button>
             </motion.div>
           </div>
         </div>
       </main>
 
-      {/* Add Staff Modal Mock */}
-      <AnimatePresence>
-        {showAddStaff && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowAddStaff(false)}
-              className="absolute inset-0 bg-ink/60 backdrop-blur-sm"
-            />
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative w-full max-w-md bg-card-bg rounded-[2.5rem] p-10 shadow-2xl border border-slate-100 dark:border-slate-800 overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 p-8">
-                <button 
-                  onClick={() => setShowAddStaff(false)}
-                  className="w-10 h-10 rounded-full bg-slate-50 dark:bg-slate-900 flex items-center justify-center text-slate-400 hover:text-ink transition-colors"
-                >
-                  <Plus className="rotate-45" size={20} />
-                </button>
-              </div>
-
-              <div className="mb-8">
-                <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary mb-6">
-                  <UserPlus size={32} />
-                </div>
-                <h2 className="text-3xl font-display font-bold text-ink tracking-tight mb-2">Add New Staff</h2>
-                <p className="text-slate-400 font-medium">Onboard a new member to the maintenance team.</p>
-              </div>
-
-              <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); setShowAddStaff(false); alert('Staff added successfully (Mock)'); }}>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Full Name</label>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="e.g. Louis Litt"
-                    className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-900 border-none rounded-2xl text-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none transition-all text-ink"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
-                  <input 
-                    type="email" 
-                    required
-                    placeholder="louis@campus.com"
-                    className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-900 border-none rounded-2xl text-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none transition-all text-ink"
-                  />
-                </div>
-                <button 
-                  type="submit"
-                  className="w-full py-5 bg-primary text-white font-bold rounded-2xl shadow-xl shadow-primary/20 hover:bg-primary-dark transition-all transform hover:-translate-y-1"
-                >
-                  Create Account
-                </button>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

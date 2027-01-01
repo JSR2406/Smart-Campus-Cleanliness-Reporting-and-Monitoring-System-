@@ -30,7 +30,7 @@ const RootRedirect = () => {
   switch (user.role) {
     case 'admin': return <Navigate to="/admin-dashboard" />;
     case 'staff':
-    case 'teacher': return <Navigate to="/staff-dashboard" />;
+    return <Navigate to="/staff-dashboard" />;
     default: return <Navigate to="/student-dashboard" />;
   }
 };
@@ -39,6 +39,7 @@ export default function App() {
   return (
     <AuthProvider>
       <ThemeProvider>
+        <aside role="note" className="relative z-50 bg-amber-50 text-amber-950 px-4 py-2 text-center text-xs font-semibold">Local reviewer prototype only • Use synthetic accounts and fictional reports. No photos, live campus complaint delivery, or independently verified cleanup.</aside>
         <Router>
           <Routes>
             <Route path="/portal" element={<Portal />} />
@@ -69,7 +70,7 @@ export default function App() {
             } />
             
             <Route path="/staff-dashboard" element={
-              <ProtectedRoute roles={['staff', 'teacher']}>
+              <ProtectedRoute roles={['staff']}>
                 <StaffDashboard />
               </ProtectedRoute>
             } />
