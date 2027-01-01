@@ -1,38 +1,46 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response, NextFunction } from 'express';
+import { User } from '../models/index.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
-
-export interface AuthRequest extends Request {
-  user?: {
-    id: number;
-    role: string;
-    email: string;
-  };
-  file?: any;
+export const ISSUER = 'campus-review';
+export const AUDIENCE = 'campus-app';
+export function requireJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32 || (secret.includes('your_super_secret') || secret.startsWith('replace-with-')) || new Set(secret).size < 12) {
+    throw new Error('Configure a unique random JWT_SECRET of at least 32 characters.');
+  }
+  return secret;
 }
 
-export const verifyToken = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const token = req.headers.authorization?.split(' ')[1];
+export interface AuthRequest extends Request {
+  user?: { id: number; role: string };
+}
 
-  if (!token) {
-    return res.status(401).json({ message: 'Access denied. No token provided.' });
-  }
-
+export const verifyToken = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  const header = req.headers.authorization || '';
+  if (!/^Bearer [^\s]+$/.test(header)) return res.status(401).json({ message: 'Authentication required' });
+  let payload: any;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
-    req.user = decoded;
+    payload = jwt.verify(header.slice(7), requireJwtSecret(), {
+      algorithms: ['HS256'], issuer: ISSUER, audience: AUDIENCE
+    });
+    if (typeof payload !== 'object' || !/^[1-9]\d{0,9}$/.test(payload.sub || '') || typeof payload.exp !== 'number') {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+  } catch {
+    return res.status(401).json({ message: 'Invalid credentials' });
+  }
+  try {
+    const user = await User.findByPk(Number(payload.sub), { attributes: ['id','role'] });
+    if (!user) return res.status(401).json({ message: 'Invalid credentials' });
+    req.user = { id: user.id, role: user.role };
     next();
-  } catch (error) {
-    res.status(400).json({ message: 'Invalid token.' });
+  } catch {
+    res.status(503).json({ message: 'Account service unavailable' });
   }
 };
 
-export const authorize = (roles: string[]) => {
-  return (req: AuthRequest, res: Response, next: NextFunction) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ message: 'Access denied. Unauthorized role.' });
-    }
-    next();
-  };
+export const authorize = (roles: string[]) => (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (!req.user || !roles.includes(req.user.role)) return res.status(403).json({ message: 'Unauthorized role' });
+  next();
 };

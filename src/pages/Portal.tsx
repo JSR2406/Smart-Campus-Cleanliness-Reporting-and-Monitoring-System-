@@ -23,12 +23,12 @@ export default function Portal() {
     },
     {
       title: 'Staff Portal',
-      description: 'Access assigned tasks, update work progress, and upload proof of completion.',
+      description: 'Access assigned tasks, update work progress, and record staff-reported completion.',
       icon: Briefcase,
       color: 'bg-emerald-500',
       lightColor: 'bg-emerald-50 dark:bg-emerald-900/20',
       textColor: 'text-emerald-600 dark:text-emerald-400',
-      features: ['View Assignments', 'Update Progress', 'Upload Proof'],
+      features: ['View Assignments', 'Update Progress', 'Record Completion'],
       path: '/staff-dashboard'
     },
     {
@@ -82,7 +82,7 @@ export default function Portal() {
               Campus <span className="text-primary italic">Clean</span> Portal
             </h1>
             <p className="text-xl text-slate-500 dark:text-slate-400 font-medium leading-relaxed mb-14 px-4 max-w-2xl mx-auto">
-              A unified platform for students, staff, and administrators to collaborate on keeping our campus green, clean, and sustainable.
+              Local fictional reviewer workflow. No real photos, identities, or external campus complaints are accepted. Use synthetic accounts and test reports only.
             </p>
             
             <div className="flex flex-wrap justify-center gap-6">

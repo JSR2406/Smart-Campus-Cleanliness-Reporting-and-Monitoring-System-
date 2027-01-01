@@ -2,15 +2,15 @@ import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database.js';
 
 export class Complaint extends Model {
-  public id!: number;
-  public user_id!: number;
-  public description!: string;
-  public location!: string;
-  public image_url!: string;
-  public status!: 'Pending' | 'Assigned' | 'In Progress' | 'Completed' | 'Closed';
-  public priority!: 'LOW' | 'MEDIUM' | 'HIGH';
-  public created_at!: Date;
-  public completed_at!: Date | null;
+  declare id: number;
+  declare user_id: number;
+  declare description: string;
+  declare location: string;
+  declare image_url: string;
+  declare status: 'Pending' | 'Assigned' | 'In Progress' | 'Completed' | 'Closed';
+  declare priority: 'LOW' | 'MEDIUM' | 'HIGH';
+  declare created_at: Date;
+  declare completed_at: Date | null;
 }
 
 Complaint.init({

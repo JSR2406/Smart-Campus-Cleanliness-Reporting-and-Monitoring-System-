@@ -1,26 +1,11 @@
 # Campus Cleanliness Reporting & Monitoring System
 
-A comprehensive, role-based web application designed to streamline the reporting and resolution of cleanliness issues on a university campus. This system ensures accountability, transparency, and rapid response through a structured lifecycle for every reported complaint.
+A local reviewer prototype for fictional campus reports. No actual campus complaint transmission, student identities, photographs or independently verified cleanup is supported.
 
-## 🌟 Key Features
-
-### 🎓 Student Dashboard
-- **Report Issues**: Quickly submit reports with descriptions, locations, and photo evidence.
-- **Track Progress**: Real-time status updates (Pending, In Progress, Completed, Closed).
-- **Feedback Loop**: Rate the quality of service once a complaint is resolved.
-- **Search & Filter**: Easily find previous reports by location or description.
-
-### 🧹 Staff Dashboard
-- **Task Management**: View assigned tasks with priority indicators (High, Medium, Low).
-- **Status Updates**: Mark tasks as "In Progress" or "Completed".
-- **Proof of Work**: Upload photos as evidence of completed tasks.
-- **Location Context**: Integrated map pins and detailed location descriptions.
-
-### 🛡️ Admin Dashboard
-- **Centralized Monitoring**: Overview of all active and resolved campus issues.
-- **Smart Assignment**: Assign specific staff members to pending reports.
-- **Analytics & Insights**: Visual data on hotspots, response times, and staff performance.
-- **Role Management**: Oversee the entire system's health and efficiency.
+- Students register as students only, submit bounded fictional text/location reports and read only their own reports.
+- Operators provision staff/admin roles out of band. Admin assigns one valid staff member to a pending report. The assigned staff member can move Assigned → In Progress → Completed (staff-reported, not verified); only admin can close the reported completion. Closed report owners may submit one bounded 1–5 feedback rating.
+- Image upload/storage and proof processing are disabled, including legacy external image links. No Cloudinary/AI service or sample-image provider is called. Failed data requests show unavailable, not synthetic records or fake completion.
+- Public demo metrics are not performance claims. Local admin analytics reflect saved reports and staff-reported status, with null timing/rating where no data exists.
 
 ## 🏗️ Technical Architecture
 
@@ -40,21 +25,21 @@ The project follows a modern full-stack architecture with a clear separation of 
 - **SQLite**: Lightweight, file-based database (ideal for development and small-scale deployment).
 - **JWT (JSON Web Tokens)**: Secure, stateless authentication.
 - **Bcryptjs**: Industry-standard password hashing.
-- **Multer**: Middleware for handling multipart/form-data (file uploads).
+- **Multer**: Bounded text-only multipart parsing; file parts are rejected.
 
 ### Data Flow
 1. **Authentication**: Users log in via JWT-protected routes.
 2. **Reporting**: Students submit complaints which are stored in the database.
 3. **Assignment**: Admins assign staff to complaints.
-4. **Resolution**: Staff update status and provide proof.
-5. **Closure**: Students provide feedback, and the lifecycle completes.
+4. **Resolution**: Assigned staff record status; photo proof is disabled.
+5. **Closure**: Admin records closure; report owner may submit feedback.
 
 ## 🚀 Getting Started
 
 To implement and run this project on your local machine or another device, follow these steps:
 
 ### Prerequisites
-- **Node.js** (v18 or higher recommended)
+- **Node.js** (v24 tested)
 - **npm** (comes with Node.js)
 
 ### Installation & Setup
@@ -62,17 +47,17 @@ To implement and run this project on your local machine or another device, follo
 1. **Clone the repository** (or download the source code).
 2. **Navigate to the project directory**:
    ```bash
-   cd campus-cleanliness-system
+   cd Smart-Campus-Cleanliness-Reporting-and-Monitoring-System-
    ```
 3. **Install dependencies**:
    ```bash
-   npm install
+   npm ci
    ```
 4. **Set up environment variables**:
    Create a `.env` file in the root directory based on `.env.example`.
    ```env
-   JWT_SECRET=your_super_secret_key
-   GEMINI_API_KEY=your_gemini_api_key (optional)
+   JWT_SECRET=<generate unique random secret with node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))">
+   DATABASE_URL=sqlite:./reviewer.sqlite
    ```
 5. **Run the development server**:
    ```bash
@@ -103,13 +88,18 @@ To implement and run this project on your local machine or another device, follo
 └── package.json          # Project dependencies and scripts
 ```
 
-## 🧪 Demo Mode (Mock Data)
+## Local reviewer verification
 
-The current version of the application includes a **Mock Data Mode** for UI demonstration. This allows you to explore all features without a live backend connection.
+No guest-token or email-name role shortcuts. Public registration is student-only. To prepare role-specific, fictional fixtures from an empty reviewer SQLite database, explicitly run from the project root:
 
-- **Admin Login**: Use any email containing `admin` (e.g., `admin@test.com`).
-- **Staff Login**: Use any email containing `staff` (e.g., `staff@test.com`).
-- **Student Login**: Use any other email.
+```bash
+DATABASE_URL=sqlite:./reviewer.sqlite REVIEWER_PASSWORD='<your chosen synthetic password, 12–72 bytes>' npm run seed:reviewer
+npm run dev
+```
+
+The seed command is local-only, explicit, and refuses a nonempty users table. No user records are changed automatically. It creates fictional reviewer accounts only. Run `npm test` (isolated in-memory SQLite with synthetic accounts and actual role checks), `npm run lint` and `npm run build`.
+
+Production blockers: operator-verified real account provisioning, revocation/rate limiting, secure private evidence upload with byte/type/metadata validation and retention, privacy/security review, persistent database/storage and backup/rollback, audit and scale tests. The existing Vercel/SQLite setup is not validated as a persistent deployment. Do not use it for real campus complaints. Start with a fresh reviewer database; legacy accounts, assignments and completion records from earlier insecure versions are not trusted.
 
 ## 📜 License
 

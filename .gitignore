@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local reviewer records and upload remnants
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+uploads/*
+!uploads/.keep

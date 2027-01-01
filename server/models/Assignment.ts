@@ -2,10 +2,10 @@ import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../config/database.js';
 
 export class Assignment extends Model {
-  public id!: number;
-  public complaint_id!: number;
-  public staff_id!: number;
-  public assigned_at!: Date;
+  declare id: number;
+  declare complaint_id: number;
+  declare staff_id: number;
+  declare assigned_at: Date;
 }
 
 Assignment.init({
@@ -17,6 +17,7 @@ Assignment.init({
   complaint_id: {
     type: DataTypes.INTEGER,
     allowNull: false,
+    unique: true,
   },
   staff_id: {
     type: DataTypes.INTEGER,

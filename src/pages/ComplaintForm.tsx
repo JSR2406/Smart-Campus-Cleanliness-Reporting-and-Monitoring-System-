@@ -6,31 +6,18 @@ import { motion, AnimatePresence } from 'motion/react';
 export default function ComplaintForm() {
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
-  const [image, setImage] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setImage(file);
-      setPreview(URL.createObjectURL(file));
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const formData = new FormData();
       formData.append('description', description);
       formData.append('location', location);
-      if (image) {
-        formData.append('image', image);
-      }
 
       const response = await fetch('/api/complaints/create', {
         method: 'POST',
@@ -43,13 +30,12 @@ export default function ComplaintForm() {
       const data = await response.json();
 
       if (response.ok) {
-        alert('Report submitted successfully');
+        alert('Fictional report saved locally. No external campus complaint was sent.');
         navigate('/student-dashboard');
       } else {
         alert(data.message || 'Failed to submit report');
       }
     } catch (error) {
-      console.error('Error submitting report:', error);
       alert('Something went wrong');
     } finally {
       setLoading(false);
@@ -84,60 +70,11 @@ export default function ComplaintForm() {
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">New Report</span>
               </div>
               <h2 className="text-3xl font-black text-gray-900 mb-3 tracking-tight">Report an Issue</h2>
-              <p className="text-sm text-gray-500 font-medium leading-relaxed">Help us keep the campus clean by reporting any issues you find. Our team will respond shortly.</p>
+              <p className="text-sm text-gray-500 font-medium leading-relaxed">Help us keep the campus clean by reporting any issues you find. Use fictional test locations only.</p>
             </div>
             
             <form onSubmit={handleSubmit} className="space-y-8">
-            <div className="space-y-3">
-              <label className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Evidence Photo</label>
-              <motion.div 
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
-                className="w-full h-56 border-2 border-dashed border-gray-100 rounded-3xl flex flex-col items-center justify-center bg-gray-50/50 overflow-hidden cursor-pointer hover:border-primary/30 hover:bg-primary/5 transition-all group relative"
-                onClick={() => document.getElementById('image-input')?.click()}
-              >
-                <AnimatePresence mode="wait">
-                  {preview ? (
-                    <motion.div 
-                      key="preview"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="relative w-full h-full"
-                    >
-                      <img src={preview} alt="Preview" className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px]">
-                        <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
-                          <Camera className="text-white" size={24} />
-                        </div>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    <motion.div 
-                      key="placeholder"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="flex flex-col items-center"
-                    >
-                      <div className="w-14 h-14 rounded-2xl bg-white shadow-xl shadow-gray-200/50 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
-                        <Camera className="text-primary" size={28} />
-                      </div>
-                      <span className="text-sm font-black text-gray-900 tracking-tight">Snap or Upload</span>
-                      <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-2">JPG, PNG, HEIC</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-              <input 
-                id="image-input"
-                type="file" 
-                accept="image/*" 
-                onChange={handleImageChange}
-                className="hidden"
-              />
-            </div>
-
+            <div role="note" className="rounded-xl p-4 bg-amber-50 text-amber-900 text-sm">Local synthetic reviewer workflow. Do not enter real student details or identifying locations. Photos are disabled; no external complaint is sent.</div>
             <div className="space-y-3">
               <label className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Exact Location</label>
               <div className="relative group">
@@ -146,6 +83,7 @@ export default function ComplaintForm() {
                 </div>
                 <input 
                   type="text" 
+                  maxLength={160}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. Block A, 2nd Floor Washroom"
@@ -158,6 +96,7 @@ export default function ComplaintForm() {
             <div className="space-y-3">
               <label className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1">Issue Description</label>
               <textarea 
+                maxLength={1000}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe the issue in detail..."
@@ -179,7 +118,7 @@ export default function ComplaintForm() {
               ) : (
                 <>
                   <Send size={20} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                  <span className="font-black tracking-widest uppercase text-xs">Submit Report</span>
+                  <span className="font-black tracking-widest uppercase text-xs">Save Local Example</span>
                 </>
               )}
             </motion.button>
@@ -198,7 +137,7 @@ export default function ComplaintForm() {
           <div>
             <h4 className="text-xs font-black text-gray-900 uppercase tracking-widest mb-1">Priority Protocol</h4>
             <p className="text-[11px] text-gray-500 leading-relaxed font-medium">
-              Reports are automatically prioritized based on location and severity. High-traffic areas like dining halls and main entrances receive immediate attention.
+              Sample priority is assigned by simple location keyword rules, not an urgency or safety assessment.
             </p>
           </div>
         </motion.div>

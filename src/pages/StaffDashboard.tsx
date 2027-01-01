@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { LogOut, Camera, CheckCircle, Loader2, MapPin, ClipboardList, Sparkles, ArrowRight, AlertCircle, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MOCK_COMPLAINTS } from '../lib/mockData';
 
 export default function StaffDashboard() {
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState<number | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const { logout } = useAuth();
 
   useEffect(() => {
@@ -17,18 +16,18 @@ export default function StaffDashboard() {
   const fetchTasks = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      setUnavailable(false);
+      const token = sessionStorage.getItem('token');
       const response = await fetch('/api/complaints/staff-tasks', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
       });
       const data = await response.json();
-      if (response.ok) {
-        setTasks(data);
-      }
-    } catch (error) {
-      console.error('Error fetching tasks:', error);
+      if (!response.ok || !Array.isArray(data)) throw new Error("Unavailable");
+      setTasks(data);
+    } catch {
+      setTasks([]); setUnavailable(true);
     } finally {
       setLoading(false);
     }
@@ -36,7 +35,7 @@ export default function StaffDashboard() {
 
   const handleStatusUpdate = async (id: number, status: string) => {
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(`/api/complaints/status/${id}`, {
         method: 'PATCH',
         headers: {
@@ -45,38 +44,8 @@ export default function StaffDashboard() {
         },
         body: JSON.stringify({ status })
       });
-      if (response.ok) {
-        fetchTasks();
-      }
-    } catch (error) {
-      console.error('Error updating status:', error);
-    }
-  };
-
-  const handleProofUpload = async (complaintId: number, file: File) => {
-    try {
-      setUploading(complaintId);
-      const token = localStorage.getItem('token');
-      const formData = new FormData();
-      formData.append('complaint_id', complaintId.toString());
-      formData.append('image', file);
-
-      const response = await fetch('/api/complaints/upload-proof', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        body: formData
-      });
-
-      if (response.ok) {
-        fetchTasks();
-      }
-    } catch (error) {
-      console.error('Error uploading proof:', error);
-    } finally {
-      setUploading(null);
-    }
+      if (response.ok) { fetchTasks(); } else alert("Status was not changed.");
+    } catch { alert("Status was not changed."); }
   };
 
   const containerVariants = {
@@ -92,6 +61,7 @@ export default function StaffDashboard() {
     show: { opacity: 1, scale: 1 }
   };
 
+  if (unavailable) return <p role="alert" className="p-8">Assigned reports unavailable. No sample or zero data shown.</p>;
   return (
     <div className="pb-24 lg:pb-12 selection:bg-primary/20 grid-bg min-h-screen transition-colors duration-300">
       <main className="px-6 py-12 max-w-7xl mx-auto space-y-12">
@@ -235,22 +205,15 @@ export default function StaffDashboard() {
                         )}
                         
                         {task.status === 'In Progress' && (
-                          <label className="btn-primary px-6 py-2.5 text-[10px] flex items-center gap-2 cursor-pointer">
-                            {uploading === task.id ? <Loader2 className="animate-spin" size={14} /> : <Camera size={14} />}
-                            <span>Complete & Upload</span>
-                            <input 
-                              type="file" 
-                              className="hidden" 
-                              onChange={(e) => e.target.files?.[0] && handleProofUpload(task.id, e.target.files[0])}
-                              disabled={uploading === task.id}
-                            />
-                          </label>
+                          <button className="btn-primary px-6 py-2.5 text-[10px]" onClick={()=>handleStatusUpdate(task.id,'Completed')}>
+                            Record staff-reported completion (no verified proof)
+                          </button>
                         )}
 
                         {task.status === 'Completed' && (
                           <div className="flex items-center gap-2 text-emerald-600 font-bold text-[10px] bg-emerald-50 dark:bg-emerald-900/20 px-4 py-2 rounded-xl border border-emerald-100 dark:border-emerald-800 uppercase tracking-widest transition-colors">
                             <CheckCircle size={16} />
-                            Resolved
+                            Staff-reported complete
                           </div>
                         )}
                       </div>
